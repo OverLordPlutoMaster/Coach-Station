@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find my Pilot ID · Drona Tech Fest</title>
+<link rel="icon" type="image/png" href="assets/pluto-drone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1D252C; --ink-2: #4A5568; --ink-3: #5F6C7D;
+    --paper: #F4F7FC; --line: #DDE4ED;
+    --blue: #3D82F5; --blue-deep: #3878DF; --blue-tint: #F0F7FF;
+    --amber: #F59E0B; --amber-tint: #FFF4D6;
+    --green: #10B981; --green-text: #047857; --green-tint: #ECFDF5;
+    --red-text: #B91C1C;
+    --bw: 2.5px; --r: 6px;
+    --sh: 4px 4px 0 var(--ink); --sh-lg: 7px 7px 0 var(--ink);
+    --f-display: 'Unbounded', system-ui, sans-serif;
+    --f-text: 'Geologica', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow-x: hidden; }
+  body {
+    font-family: var(--f-text); color: var(--ink); font-variant-numeric: tabular-nums;
+    background-color: var(--paper);
+    background-image: linear-gradient(rgba(61,130,245,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(61,130,245,.07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    min-height: 100vh; -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--ink); color: #fff; }
+  .brand-mark { width: 38px; height: 38px; flex: none; display: grid; place-items: center; background: #fff; border-radius: var(--r); box-shadow: 3px 3px 0 var(--blue); }
+  .brand-mark img { width: 30px; height: 30px; display: block; }
+  .brand-text { line-height: 1.15; }
+  .brand-text b { display: block; font-family: var(--f-display); font-size: 15px; font-weight: 700; }
+  .brand-text span { font-size: 12px; color: #A0AEC0; }
+
+  .wrap { max-width: 520px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { margin: 6px 0 8px; font-family: var(--f-display); font-weight: 700; font-size: clamp(26px, 7vw, 34px); letter-spacing: -.02em; line-height: 1.1; }
+  .lead { margin: 0 0 22px; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
+
+  .box { background: #fff; border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh-lg); }
+  form.box { padding: 18px; display: grid; gap: 16px; }
+  label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; }
+  .input {
+    width: 100%; height: 54px; padding: 0 14px;
+    border: var(--bw) solid var(--ink); border-radius: var(--r); background: #fff;
+    box-shadow: inset 3px 3px 0 rgba(29,37,44,.08); font-size: 17px;
+  }
+  .input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(61,130,245,.2); }
+  .help { margin: 6px 0 0; font-size: 13px; color: var(--ink-3); }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    min-height: 56px; padding: 12px 18px;
+    border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh);
+    background: var(--blue); color: #fff; font-weight: 700; font-size: 16.5px; cursor: pointer;
+    transition: transform .06s, box-shadow .06s; -webkit-tap-highlight-color: transparent;
+  }
+  .btn:hover { background: var(--blue-deep); }
+  .btn:active { transform: translate(4px,4px); box-shadow: 0 0 0 var(--ink); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .btn-light { background: #fff; color: var(--ink); }
+  .btn-light:hover { background: var(--blue-tint); }
+  .msg { padding: 12px 14px; border: var(--bw) solid var(--ink); border-radius: var(--r); background: #FEF2F2; color: var(--red-text); font-weight: 600; }
+
+  /* Pass */
+  .pass { overflow: hidden; }
+  .pass-band { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--blue); color: #fff; border-bottom: var(--bw) solid var(--ink); font-weight: 600; font-size: 14px; }
+  .pass-band img { width: 26px; height: 26px; background: #fff; border-radius: 4px; padding: 2px; }
+  .pass-body { padding: 18px 16px 20px; }
+  .hi { font-size: 18px; font-weight: 600; }
+  .pid { margin: 6px 0 4px; font-family: var(--f-display); font-weight: 800; font-size: clamp(64px, 22vw, 96px); line-height: .95; letter-spacing: -.03em; }
+  .pid small { font-size: .4em; color: var(--blue); }
+  .tip { color: var(--ink-2); font-size: 14.5px; line-height: 1.45; margin: 8px 0 0; }
+
+  .stations { list-style: none; margin: 0; padding: 0; border-top: var(--bw) dashed var(--ink); }
+  .stations li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1.5px solid var(--line); }
+  .stations li:last-child { border-bottom: 0; }
+  .st-name { font-weight: 700; font-size: 16px; }
+  .st-sub { font-size: 13.5px; color: var(--ink-3); margin-top: 2px; }
+  .pill { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border: 2px solid var(--ink); border-radius: 4px; white-space: nowrap; }
+  .pill.done { background: var(--green); }
+  .pill.wait { background: var(--blue-tint); }
+  .pill.prio { background: var(--amber); }
+  .pill.next { background: var(--blue); color: #fff; }
+  .row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .updated { text-align: center; color: var(--ink-3); font-size: 12.5px; margin-top: 12px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand-mark"><img src="assets/pluto-drone.png" alt="Pluto"></div>
+  <div class="brand-text"><b>Tech Fest</b><span>Drona Aviation</span></div>
+</header>
+
+<main class="wrap">
+  <section id="ask">
+    <h1>Find your Pilot ID</h1>
+    <p class="lead">Enter the phone number and email you registered with. Show your Pilot ID at each station.</p>
+    <form class="box" id="form" novalidate>
+      <div>
+        <label for="phone">WhatsApp / phone number</label>
+        <input class="input" id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" required>
+      </div>
+      <div>
+        <label for="email">Email</label>
+        <input class="input" id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
+        <p class="help">Both must match your registration.</p>
+      </div>
+      <div class="msg" id="msg" hidden></div>
+      <button class="btn" id="go" type="submit">Show my Pilot ID</button>
+    </form>
+  </section>
+
+  <section id="result" hidden>
+    <div class="box pass">
+      <div class="pass-band"><span>Pilot pass</span><img src="assets/pluto-drone.png" alt=""></div>
+      <div class="pass-body">
+        <div class="hi" id="hi"></div>
+        <div class="pid"><small>#</small><span id="pid"></span></div>
+        <p class="tip">Take a screenshot. Coaches call you by name and Pilot ID.</p>
+      </div>
+      <ul class="stations" id="stations"></ul>
+    </div>
+    <div class="row-actions">
+      <button class="btn btn-light" id="refresh" type="button">↻ Refresh</button>
+      <button class="btn btn-light" id="other" type="button">Someone else</button>
+    </div>
+    <div class="updated" id="updated"></div>
+  </section>
+</main>
+
+<script>
+// Same Apps Script web app as the coach page. Leave '' to show a demo pass.
+const API_URL = 'https://script.google.com/macros/s/AKfycbwcIg3Z5pDCTbwoy36RtHreuDfQb-m208naekepbYV1_Ao31FtPgtgERhf_d4TN3m6n/exec';
+const LS = 'pilot.lookup';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function lookup(phone, email) {
+  if (!API_URL) {
+    return Promise.resolve({ ok: true, found: true, pilotId: '9759', firstName: 'Ashish', stations: [
+      { name: 'Pluto Hoop', status: 'done', result: '80 pts' },
+      { name: 'Code', status: 'waiting', ahead: 0 },
+      { name: 'Build Sprint', status: 'priority', ahead: 1 },
+      { name: 'Drone Simulator', status: 'waiting', ahead: 4 },
+    ] });
+  }
+  return fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // no CORS preflight
+    body: JSON.stringify({ action: 'lookup', phone, email }),
+  }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+
+function showMsg(text) { $('msg').textContent = text; $('msg').hidden = !text; }
+
+async function run(phone, email, { fromSaved = false } = {}) {
+  $('go').disabled = true; $('refresh').disabled = true;
+  $('go').textContent = 'Looking up…';
+  try {
+    const res = await lookup(phone, email);
+    if (!res.ok) { showAsk(); return showMsg(res.message || 'Something went wrong. Try again.'); }
+    if (!res.found) { showAsk(); return showMsg(res.message); }
+    localStorage.setItem(LS, JSON.stringify({ phone, email }));
+    render(res);
+  } catch (_) {
+    if (fromSaved) showAsk();
+    showMsg('Could not connect. Check your internet and try again.');
+  } finally {
+    $('go').disabled = false; $('refresh').disabled = false;
+    $('go').textContent = 'Show my Pilot ID';
+  }
+}
+
+function render(res) {
+  $('hi').textContent = `Hi ${res.firstName}, your Pilot ID is`;
+  $('pid').textContent = res.pilotId;
+  $('stations').innerHTML = res.stations.map((s) => {
+    let pill, sub;
+    if (s.status === 'done') { pill = '<span class="pill done">Done</span>'; sub = s.result ? `Result: ${esc(s.result)}` : 'Completed'; }
+    else if (s.ahead === 0) { pill = '<span class="pill next">You\'re up</span>'; sub = 'Head to this station now'; }
+    else {
+      pill = s.status === 'priority' ? '<span class="pill prio">Priority</span>' : '<span class="pill wait">Waiting</span>';
+      sub = `${s.ahead} ${s.ahead === 1 ? 'person' : 'people'} ahead of you`;
+    }
+    return `<li><div><div class="st-name">${esc(s.name)}</div><div class="st-sub">${sub}</div></div>${pill}</li>`;
+  }).join('') || '<li><div class="st-sub">No activities on your registration.</div></li>';
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  $('ask').hidden = true; $('result').hidden = false;
+  showMsg('');
+}
+
+function showAsk() { $('result').hidden = true; $('ask').hidden = false; }
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const phone = $('phone').value.trim(), email = $('email').value.trim();
+  if (phone.replace(/\D/g, '').length < 8) return showMsg('Enter the phone number you registered with.');
+  if (!/^\S+@\S+\.\S+$/.test(email)) return showMsg('Enter the email you registered with.');
+  run(phone, email);
+});
+$('refresh').addEventListener('click', () => { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s) run(s.phone, s.email); });
+$('other').addEventListener('click', () => { localStorage.removeItem(LS); $('phone').value = ''; $('email').value = ''; showAsk(); $('phone').focus(); });
+
+// A returning visitor on their own phone sees their pass straight away.
+const saved = JSON.parse(localStorage.getItem(LS) || 'null');
+if (saved) { $('phone').value = saved.phone; $('email').value = saved.email; run(saved.phone, saved.email, { fromSaved: true }); }
+</script>
+</body>
+</html>
