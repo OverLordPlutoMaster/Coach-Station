@@ -173,6 +173,11 @@
   }
   .tile:hover { transform: translate(-2px,-2px); box-shadow: 9px 9px 0 var(--ink); }
   .tile:active { transform: translate(5px,5px); box-shadow: 2px 2px 0 var(--ink); }
+  .last-used {
+    display: inline-block; margin-right: 6px; padding: 1px 7px;
+    background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 4px;
+    font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  }
   .tile-band {
     display: flex; justify-content: space-between; align-items: center;
     padding: 10px 14px; border-bottom: var(--bw) solid var(--ink);
@@ -381,7 +386,7 @@
   <section id="picker" hidden>
     <div class="picker-head">
             <h1>Which station are you running?</h1>
-      <p>Pick your station. This device remembers it until you tap “Change station”.</p>
+      <p>Tap the station you're running.</p>
     </div>
     <div class="tiles" id="tiles"></div>
     <div class="coach-name">
@@ -566,7 +571,7 @@ function renderTiles() {
     const [bg, fg] = STATION_COLORS[s.id] || ['#3D82F5', '#fff'];
     const c = counts[s.id] || {};
     return `<button class="tile" style="--st:${bg};--st-ink:${fg}" onclick="pickStation('${s.id}')">
-      <div class="tile-band"><span>${esc(s.code)}</span><span>Open →</span></div>
+      <div class="tile-band"><span>${esc(s.code)}</span><span>${s.id === station ? '<span class="last-used">Last used</span> ' : ''}Open →</span></div>
       <div class="tile-body">
         <div class="tile-name">${esc(s.name)}</div>
         <div class="tile-stats">
@@ -886,7 +891,8 @@ const Demo = (() => {
 
 /* ─────────────────────────── Start ─────────────────────────── */
 if (API_URL && !localStorage.getItem(LS.pin)) askPin();
-if (st(station)) { showConsole(); refresh(); } else { showPicker(); }
+// Always open on the station list; the last station used is marked there.
+showPicker();
 tick();
 </script>
 </body>
