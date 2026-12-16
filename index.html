@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Coach Station · Drona</title>
+<link rel="icon" type="image/png" href="assets/pluto-drone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1D252C;
+    --ink-2: #4A5568;
+    --ink-3: #5F6C7D;
+    --paper: #F4F7FC;
+    --card: #FFFFFF;
+    --line: #DDE4ED;
+    --blue: #3D82F5;
+    --blue-deep: #3878DF;
+    --blue-tint: #F0F7FF;
+    --navy: #1A3767;
+    --amber: #F59E0B;
+    --amber-tint: #FFF4D6;
+    --green: #10B981;
+    --green-text: #047857;
+    --green-tint: #ECFDF5;
+    --red: #EF4444;
+    --red-text: #B91C1C;
+
+    --bw: 2.5px;
+    --r: 6px;
+    --sh: 4px 4px 0 var(--ink);
+    --sh-lg: 7px 7px 0 var(--ink);
+
+    --f-display: 'Unbounded', system-ui, sans-serif;
+    --f-text: 'Geologica', system-ui, sans-serif;
+    --f-num: 'Geologica', system-ui, sans-serif; /* numbers: Geologica with tabular figures */
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--f-text);
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(rgba(61,130,245,.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(61,130,245,.07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    min-height: 100vh;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .mono { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+  .tag { font-size: 13px; font-weight: 500; color: var(--ink-3); }
+
+  /* ── Top bar ───────────────────────────── */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 18px;
+    background: var(--ink); color: #fff;
+    border-bottom: var(--bw) solid var(--ink);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 38px; height: 38px; flex: none;
+    display: grid; place-items: center;
+    background: #fff; border: 2px solid #fff; border-radius: var(--r);
+    box-shadow: 3px 3px 0 var(--blue);
+  }
+  .brand-mark img { width: 30px; height: 30px; display: block; }
+  .brand-text { line-height: 1.1; min-width: 0; }
+  .brand-text b { display: block; font-family: var(--f-display); font-size: 16px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  .brand-text span { font-size: 12px; color: #A0AEC0; }
+  .spacer { flex: 1; }
+  .link {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 500; color: #CBD5E0;
+  }
+  .led { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(16,185,129,.25); }
+  .led.warn { background: var(--amber); box-shadow: 0 0 0 3px rgba(245,158,11,.25); }
+  .led.err { background: var(--red); box-shadow: 0 0 0 3px rgba(239,68,68,.25); }
+  .led.pulse { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .tb-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border: 2px solid #fff; border-radius: var(--r);
+    background: transparent; color: #fff;
+    font-size: 13.5px; font-weight: 600;
+  }
+  .tb-btn { white-space: nowrap; }
+  .tb-btn:hover { background: rgba(255,255,255,.1); }
+  input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+  .tb-btn .chip { width: 10px; height: 10px; border: 1.5px solid #fff; border-radius: 2px; }
+  .demo-flag {
+    font-size: 11px; font-weight: 700; letter-spacing: .04em;
+    background: var(--amber); color: var(--ink); padding: 3px 7px; border-radius: 3px;
+  }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 22px 18px 120px; }
+
+  /* ── Brutal primitives ─────────────────── */
+  .box {
+    background: var(--card);
+    border: var(--bw) solid var(--ink);
+    border-radius: var(--r);
+    box-shadow: var(--sh);
+  }
+  .box-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    border-bottom: var(--bw) solid var(--ink);
+  }
+  .box-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .count {
+    margin-left: auto;
+    font-family: var(--f-num); font-weight: 700; font-size: 12px;
+    padding: 2px 8px; border: 2px solid var(--ink); border-radius: 4px; background: var(--paper);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 14px 20px; min-height: 54px;
+    border: var(--bw) solid var(--ink); border-radius: var(--r);
+    background: var(--card); box-shadow: var(--sh);
+    font-weight: 700; font-size: 15.5px; letter-spacing: .01em;
+    transition: transform .06s, box-shadow .06s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:hover { transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+  .btn:active { transform: translate(4px,4px); box-shadow: 0 0 0 var(--ink); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: var(--sh); }
+  .btn:focus-visible, .input:focus-visible, .tile:focus-visible, .seg button:focus-visible, .preset:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue-deep); }
+  .btn-amber { background: var(--amber); color: var(--ink); }
+  .btn-ghost { box-shadow: none; }
+  .btn-ghost:hover { box-shadow: var(--sh); }
+  .btn-sm { min-height: 38px; padding: 7px 12px; font-size: 13px; }
+  .kbd { font-family: var(--f-num); font-size: 11px; padding: 1px 6px; border: 1.5px solid currentColor; border-radius: 3px; opacity: .8; }
+
+  .input {
+    width: 100%; height: 60px; padding: 0 16px;
+    border: var(--bw) solid var(--ink); border-radius: var(--r);
+    background: #fff; box-shadow: inset 3px 3px 0 rgba(29,37,44,.08);
+    font-family: var(--f-num); font-size: 26px; font-weight: 700;
+  }
+  .input::placeholder { color: #A0AEC0; font-weight: 400; font-size: 18px; }
+  .input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 4px rgba(61,130,245,.2); }
+  .field-label { display: block; margin-bottom: 8px; }
+
+  /* ── Station picker ────────────────────── */
+  .picker-head { margin: 10px 0 22px; }
+  .picker-head h1 {
+    margin: 0 0 6px; font-family: var(--f-display); font-weight: 700;
+    font-size: clamp(26px, 4.4vw, 42px); letter-spacing: -.02em; line-height: 1.1;
+  }
+  .picker-head p { margin: 0; color: var(--ink-2); font-size: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+  .tile {
+    position: relative; text-align: left;
+    padding: 0; overflow: hidden;
+    background: var(--card);
+    border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh-lg);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .tile:hover { transform: translate(-2px,-2px); box-shadow: 9px 9px 0 var(--ink); }
+  .tile:active { transform: translate(5px,5px); box-shadow: 2px 2px 0 var(--ink); }
+  .tile-band {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 14px; border-bottom: var(--bw) solid var(--ink);
+    background: var(--st); color: var(--st-ink, #fff);
+    font-size: 14px; font-weight: 600;
+  }
+  .tile-body { padding: 18px 14px 16px; }
+  .tile-name { font-family: var(--f-display); font-weight: 700; font-size: 22px; letter-spacing: -.01em; }
+  .tile-stats { display: flex; gap: 18px; margin-top: 16px; }
+  .tile-stats div { font-size: 13px; color: var(--ink-3); }
+  .tile-stats b { display: block; font-family: var(--f-display); font-size: 26px; color: var(--ink); }
+  .coach-name { margin-top: 26px; max-width: 420px; }
+  .coach-name .input { height: 48px; font-family: var(--f-text); font-size: 16px; font-weight: 500; }
+
+  /* ── Console ───────────────────────────── */
+  .station-strip {
+    display: flex; align-items: stretch; gap: 0; margin-bottom: 22px;
+    background: var(--card);
+    border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh);
+    overflow: hidden;
+  }
+  .station-strip .code {
+    display: grid; place-items: center; padding: 0 16px;
+    background: var(--st); color: var(--st-ink, #fff);
+    border-right: var(--bw) solid var(--ink);
+    font-weight: 700; font-size: 14px; text-align: center; line-height: 1.2;
+  }
+  .station-strip .title { padding: 12px 16px; flex: 1; min-width: 0; }
+  .station-strip h1 { margin: 0; font-family: var(--f-display); font-weight: 700; font-size: clamp(20px, 3vw, 28px); letter-spacing: -.02em; }
+  .station-strip .stat {
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+    padding: 8px 18px; border-left: var(--bw) solid var(--ink); min-width: 96px;
+  }
+  .station-strip .stat b { font-family: var(--f-display); font-size: 26px; line-height: 1; }
+
+  /* minmax(0, …) lets columns shrink below their content, so a wide table scrolls inside its box instead of pushing the page sideways. */
+  .grid { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 980px) { .grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
+  .col { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .box { min-width: 0; }
+  html, body { overflow-x: hidden; }
+  .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Now-up card */
+  .now { box-shadow: var(--sh-lg); }
+  .now.is-priority { background: repeating-linear-gradient(-45deg, var(--amber-tint) 0 14px, #fff 14px 28px); }
+  .now-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
+  .pilot-id {
+    display: inline-flex; align-items: baseline; gap: 4px;
+    font-family: var(--f-display); font-weight: 800; font-size: clamp(54px, 9vw, 84px); line-height: .95; letter-spacing: -.03em;
+  }
+  .pilot-id small { font-size: .42em; color: var(--blue); font-weight: 700; }
+  .pilot-name { margin: 10px 0 4px; font-size: clamp(20px, 2.6vw, 26px); font-weight: 700; line-height: 1.2; }
+  .pilot-meta { color: var(--ink-2); font-size: 15px; }
+  .prio-badge {
+    flex: none; display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; background: var(--amber); color: var(--ink);
+    border: 2px solid var(--ink); border-radius: 4px; box-shadow: 3px 3px 0 var(--ink);
+    font-size: 13px; font-weight: 700;
+  }
+  .now-form { padding: 20px; display: grid; gap: 16px; }
+  .now-rule { border: 0; border-top: var(--bw) dashed var(--ink); margin: 18px 0 0; }
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .preset {
+    min-height: 52px; border: var(--bw) solid var(--ink); border-radius: var(--r);
+    background: var(--blue-tint); box-shadow: 3px 3px 0 var(--ink);
+    font-family: var(--f-num); font-weight: 700; font-size: 18px;
+  }
+  .preset:active { transform: translate(3px,3px); box-shadow: none; }
+  .preset.on { background: var(--ink); color: #fff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: var(--bw) solid var(--ink); border-radius: var(--r); overflow: hidden; height: 60px; }
+  .seg button { border: 0; background: #fff; font-weight: 700; font-size: 16px; }
+  .seg button + button { border-left: var(--bw) solid var(--ink); }
+  .seg button.win.on { background: var(--green); color: var(--ink); }
+  .seg button.lose.on { background: var(--ink); color: #fff; }
+  .actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
+  @media (max-width: 560px) { .actions, .two { grid-template-columns: 1fr; } }
+  .hint { color: var(--ink-3); font-size: 13.5px; line-height: 1.45; margin: 0; }
+
+  .empty {
+    padding: 34px 20px; text-align: center; color: var(--ink-2);
+  }
+  .empty .big { font-family: var(--f-display); font-size: 22px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+
+  /* Queue */
+  .q { list-style: none; margin: 0; padding: 0; max-height: 460px; overflow: auto; }
+  .q li { display: grid; grid-template-columns: 34px 62px 1fr auto; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1.5px solid var(--line); }
+  .q li:last-child { border-bottom: 0; }
+  .q li.head { background: var(--blue-tint); }
+  .q .n { font-family: var(--f-num); font-size: 12px; color: var(--ink-3); }
+  .q .id { font-family: var(--f-num); font-weight: 700; font-size: 15px; }
+  .q .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q .sub { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
+  .pill {
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    padding: 3px 7px; border: 2px solid var(--ink); border-radius: 4px; white-space: nowrap;
+  }
+  .pill.p { background: var(--amber); }
+  .pill.up { background: var(--blue); color: #fff; }
+
+  /* Done table */
+  .tbl-wrap { max-height: 640px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th {
+    position: sticky; top: 0; z-index: 1; background: var(--paper);
+    text-align: left; padding: 9px 12px; border-bottom: var(--bw) solid var(--ink);
+    font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  }
+  td { padding: 10px 12px; border-bottom: 1.5px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.res { font-family: var(--f-num); font-weight: 700; color: var(--green-text); white-space: nowrap; }
+  td.res.lose { color: var(--ink-2); }
+  td.t { font-family: var(--f-num); color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+  .edit-btn { border: 2px solid var(--ink); border-radius: 4px; background: #fff; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+  .edit-btn:hover { background: var(--blue-tint); }
+  tr.fresh td { animation: fresh 2.2s ease-out; }
+  @keyframes fresh { from { background: var(--green-tint); } to { background: transparent; } }
+
+  /* Toast + modal */
+  .toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: grid; gap: 10px; z-index: 50; width: min(560px, calc(100% - 28px)); }
+  .toast {
+    padding: 13px 16px; background: #fff; border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh);
+    font-weight: 600; display: flex; gap: 10px; align-items: flex-start;
+    animation: up .18s ease-out;
+  }
+  .toast::before { content: '■'; color: var(--green); }
+  .toast.warn::before { color: var(--amber); }
+  .toast.err::before { color: var(--red); }
+  @keyframes up { from { transform: translateY(10px); opacity: 0; } }
+
+  .modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 18px; background: rgba(29,37,44,.55); }
+  .modal .box { width: min(460px, 100%); box-shadow: var(--sh-lg); }
+  .modal-body { padding: 18px; display: grid; gap: 16px; }
+  .modal-actions { display: flex; gap: 12px; justify-content: flex-end; }
+
+  .err-bar {
+    margin-bottom: 18px; padding: 12px 14px;
+    background: #FEF2F2; border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh);
+    color: var(--red-text); font-weight: 600;
+  }
+
+  @media (max-width: 640px) {
+    .brand-text span, .link .clock, .tb-btn .sw { display: none; }
+    .topbar { gap: 10px; padding: 10px 12px; }
+    .brand-text b { font-size: 14px; }
+    .demo-flag { font-size: 9px; padding: 2px 5px; }
+    .brand-text b { overflow: hidden; text-overflow: ellipsis; }
+    .kbd { display: none; }
+    /* Toasts drop from the top on phones so they never cover the action buttons. */
+    .toasts { top: 66px; bottom: auto; }
+    .wrap { padding: 16px 12px 60px; }
+    .now-top, .now-form { padding-left: 16px; padding-right: 16px; }
+  }
+  @media (max-width: 480px) {
+    /* Station header: colour block + name on top, the two counts underneath. */
+    .station-strip { display: grid; grid-template-columns: auto 1fr 1fr; }
+    .station-strip .code { grid-row: 1 / span 2; padding: 0 10px; font-size: 12.5px; max-width: 76px; }
+    .station-strip .title { grid-column: 2 / 4; border-bottom: var(--bw) solid var(--ink); padding: 10px 12px; }
+    .station-strip .stat { border-left: 0; flex-direction: row; justify-content: space-between; align-items: center; padding: 8px 12px; min-width: 0; }
+    .station-strip .stat + .stat { border-left: var(--bw) solid var(--ink); }
+    .pilot-id { font-size: clamp(46px, 16vw, 64px); }
+    td, th { padding: 9px 8px; }
+  }
+  @media (max-width: 430px) {
+    .brand-text { display: none; }
+    .station-strip .code { padding: 0 10px; font-size: 11px; }
+    .station-strip .stat b { font-size: 22px; }
+    .presets { gap: 8px; }
+    .station-strip .stat { padding: 8px 12px; }
+    .q li { grid-template-columns: 26px 54px 1fr auto; padding: 10px; }
+  }
+  @media (max-width: 360px) { th:nth-child(4), td:nth-child(4) { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark"><img src="assets/pluto-drone.png" alt="Pluto"></div>
+    <div class="brand-text"><b>Coach Station</b><span>Drona Aviation</span></div>
+  </div>
+  <span class="demo-flag" id="demoFlag" hidden>Demo data</span>
+  <div class="spacer"></div>
+  <div class="link" id="link" title="Connection to the event sheet">
+    <span class="led pulse" id="led"></span><span id="linkText">CONNECTING</span><span class="clock" id="clock"></span>
+  </div>
+  <button class="tb-btn" id="switchBtn" hidden onclick="showPicker()"><span class="chip" id="switchChip"></span><span id="switchText">Station</span><span class="sw">&nbsp;· Switch</span></button>
+</header>
+
+<main class="wrap">
+  <div class="err-bar" id="errBar" hidden></div>
+
+  <!-- Station picker -->
+  <section id="picker" hidden>
+    <div class="picker-head">
+            <h1>Which station are you running?</h1>
+      <p>Pick your station. This device remembers it until you switch.</p>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="coach-name">
+      <label class="tag field-label" for="coachInput">Your name (optional, saved with each result)</label>
+      <input class="input" id="coachInput" placeholder="e.g. Priya" autocomplete="off" maxlength="40">
+    </div>
+  </section>
+
+  <!-- Console -->
+  <section id="console" hidden>
+    <div class="station-strip" id="strip">
+      <div class="code" id="stripCode">STN</div>
+      <div class="title"><div class="tag">Now running</div><h1 id="stripName">Station</h1></div>
+      <div class="stat"><span class="tag">Waiting</span><b class="mono" id="statWaiting">0</b></div>
+      <div class="stat"><span class="tag">Done</span><b class="mono" id="statDone">0</b></div>
+    </div>
+
+    <div class="grid">
+      <div class="col">
+        <div id="now"></div>
+
+        <div class="box">
+          <div class="box-head"><h2>On deck</h2><span class="count" id="deckCount">0</span></div>
+          <ul class="q" id="deck"></ul>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="box">
+          <div class="box-head"><h2>Completed</h2><span class="count" id="doneCount">0</span></div>
+          <div class="tbl-wrap" id="doneTable"></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="manualSync()" style="justify-self:start">↻ Pull new registrations</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="box-head"><h2 id="modalTitle">Edit</h2></div>
+    <form class="modal-body" id="modalForm"></form>
+  </div>
+</div>
+
+<script>
+/* ─────────────────────────── Settings ─────────────────────────── */
+// The Apps Script web app's /exec URL (Deploy → Manage deployments). Leave '' to run on demo data.
+const API_URL = 'https://script.google.com/macros/s/AKfycbwcIg3Z5pDCTbwoy36RtHreuDfQb-m208naekepbYV1_Ao31FtPgtgERhf_d4TN3m6n/exec';
+
+const BOOT = {
+  stations: [
+    { id: 'pluto_hoop', name: 'Pluto Hoop', code: 'Station 1', kind: 'score' },
+    { id: 'code', name: 'Code', code: 'Station 2', kind: 'code' },
+    { id: 'build_sprint', name: 'Build Sprint', code: 'Station 3', kind: 'sprint' },
+    { id: 'drone_simulator', name: 'Drone Simulator', code: 'Station 4', kind: 'score' },
+  ],
+  codePresets: [25, 50, 75, 100],
+};
+const STATIONS = BOOT.stations;
+const STATION_COLORS = {
+  pluto_hoop: ['#3D82F5', '#fff'],
+  code: ['#6366F1', '#fff'],
+  build_sprint: ['#06B6D4', '#1D252C'],
+  drone_simulator: ['#1A3767', '#fff'],
+};
+const POLL_MS = 5000;
+const LS = { station: 'coach.station', coach: 'coach.name', pin: 'coach.pin' };
+
+let station = localStorage.getItem(LS.station) || '';
+let data = null;                 // last state from the server
+let counts = {};                 // waiting/done for every station
+let busy = false;
+let headKey = '';                // which pilot the now-up form was drawn for
+let form = { score: '', time: '', outcome: '' };
+let lastOkAt = 0;
+let freshId = '';
+let formPilot = '';              // which pilot the typed values belong to
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const st = (id) => STATIONS.find((s) => s.id === id);
+const hhmm = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+const pad = (n) => String(n).padStart(2, '0');
+
+/* ─────────────────────────── Server ─────────────────────────── */
+function call(req) {
+  req = Object.assign({ station, pin: localStorage.getItem(LS.pin) || '', coach: localStorage.getItem(LS.coach) || '' }, req);
+  if (!API_URL) return Promise.resolve(Demo.api(req));
+  // text/plain keeps this a simple request: no CORS preflight, which Apps Script cannot answer.
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(req) })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+
+async function run(req, { quiet = false } = {}) {
+  try {
+    const res = await call(req);
+    if (!res || !res.ok) {
+      if (res && res.error === 'PIN') { askPin(); return null; }
+      setLink('warn');
+      if (res && res.error === 'SERVER') showError(res.message);
+      else if (!quiet) toast(res ? res.message : 'No answer from the sheet.', 'warn');
+      if (res && res.message && /changed on another screen/.test(res.message)) refresh();
+      return null;
+    }
+    lastOkAt = Date.now();
+    setLink('ok');
+    $('errBar').hidden = true;
+    apply(res);
+    if (res.notice && !quiet) toast(res.notice);
+    return res;
+  } catch (err) {
+    setLink('err');
+    if (!quiet) toast('Could not reach the sheet. Check the connection.', 'err');
+    return null;
+  }
+}
+
+function refresh() { if (station && !busy) return run({ action: 'state' }, { quiet: true }); }
+function manualSync() { run({ action: 'sync' }); }
+
+setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, POLL_MS);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+setInterval(tick, 1000);
+
+function tick() {
+  const now = new Date();
+  $('clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  if (lastOkAt) {
+    const age = Math.round((Date.now() - lastOkAt) / 1000);
+    $('linkText').textContent = age <= 1 ? 'LIVE' : `LIVE · ${age}s`;
+    if (age > 20) setLink('warn');
+  }
+}
+function setLink(state) {
+  $('led').className = 'led' + (state === 'warn' ? ' warn' : state === 'err' ? ' err' : '') + (state === 'ok' ? '' : ' pulse');
+  if (state === 'err') $('linkText').textContent = 'OFFLINE';
+}
+
+/* ─────────────────────────── Screens ─────────────────────────── */
+function showPicker() {
+  $('console').hidden = true;
+  $('picker').hidden = false;
+  $('switchBtn').hidden = true;
+  $('coachInput').value = localStorage.getItem(LS.coach) || '';
+  renderTiles();
+  if (!Object.keys(counts).length) run({ action: 'state', station: STATIONS[0].id }, { quiet: true });
+}
+
+function pickStation(id) {
+  station = id;
+  localStorage.setItem(LS.station, id);
+  localStorage.setItem(LS.coach, $('coachInput').value.trim());
+  headKey = '';
+  data = null;
+  showConsole();
+  run({ action: 'state' }, { quiet: true });
+}
+
+function showConsole() {
+  const s = st(station);
+  if (!s) return showPicker();
+  const [bg, fg] = STATION_COLORS[s.id] || ['#3D82F5', '#fff'];
+  document.documentElement.style.setProperty('--st', bg);
+  document.documentElement.style.setProperty('--st-ink', fg);
+  $('picker').hidden = true;
+  $('console').hidden = false;
+  $('switchBtn').hidden = false;
+  $('switchText').textContent = s.code;
+  $('switchChip').style.background = bg;
+  $('stripCode').textContent = s.code;
+  $('stripName').textContent = s.name;
+  $('now').innerHTML = `<div class="box now"><div class="empty"><div class="big">Loading…</div>Reading the line from the sheet.</div></div>`;
+  $('deck').innerHTML = '';
+  $('doneTable').innerHTML = '';
+}
+
+function renderTiles() {
+  $('tiles').innerHTML = STATIONS.map((s) => {
+    const [bg, fg] = STATION_COLORS[s.id] || ['#3D82F5', '#fff'];
+    const c = counts[s.id] || {};
+    return `<button class="tile" style="--st:${bg};--st-ink:${fg}" onclick="pickStation('${s.id}')">
+      <div class="tile-band"><span>${esc(s.code)}</span><span>Open →</span></div>
+      <div class="tile-body">
+        <div class="tile-name">${esc(s.name)}</div>
+        <div class="tile-stats">
+          <div><b>${c.waiting ?? '–'}</b>Waiting</div>
+          <div><b>${c.done ?? '–'}</b>Done</div>
+        </div>
+      </div>
+    </button>`;
+  }).join('');
+}
+
+/* ─────────────────────────── Render ─────────────────────────── */
+function apply(res) {
+  counts = res.counts || counts;
+  if (!$('picker').hidden) { renderTiles(); return; }
+  if (res.station !== station) return;
+  data = res;
+  const c = counts[station] || { waiting: 0, done: 0 };
+  $('statWaiting').textContent = pad(c.waiting);
+  $('statDone').textContent = pad(c.done);
+  renderNow();
+  renderDeck();
+  renderDone();
+}
+
+function renderNow() {
+  const head = data.queue[0];
+  const key = head ? `${station}:${head.pilotId}:${head.priority}:${data.queue.length > 1}` : `${station}:empty`;
+  if (key === headKey) return;   // keep what the coach is typing
+  headKey = key;
+  const formFor = head ? `${station}:${head.pilotId}` : '';
+  if (formFor !== formPilot) { form = { score: '', time: '', outcome: '' }; formPilot = formFor; }
+
+  if (!head) {
+    $('now').innerHTML = `<div class="box now"><div class="empty">
+      <div class="big">Line is clear.</div>
+      Nobody is waiting for ${esc(st(station).name)}. New registrations show up here on their own.
+    </div></div>`;
+    return;
+  }
+
+  const s = st(station);
+  const meta = [head.category, head.affiliation, [head.city, head.state].filter(Boolean).join(', ')].filter(Boolean).map(esc).join(' · ');
+  const canSkip = data.queue.length > 1;
+
+  $('now').innerHTML = `
+  <div class="box now ${head.priority ? 'is-priority' : ''}">
+    <div class="box-head"><h2>Now up</h2>${head.priority ? `<span class="prio-badge" style="margin-left:auto">▲ Priority · missed ${head.skips}×</span>` : ''}</div>
+    <div class="now-top">
+      <div style="min-width:0">
+        <div class="tag">Pilot ID</div>
+        <div class="pilot-id"><small>#</small>${esc(head.pilotId)}</div>
+        <div class="pilot-name">${esc(head.name)}</div>
+        <div class="pilot-meta">${meta}</div>
+      </div>
+    </div>
+    <hr class="now-rule">
+    <form class="now-form" id="resultForm" onsubmit="submitResult(event)" autocomplete="off">
+      ${resultFields(s, form)}
+      <div class="actions">
+        <button class="btn btn-primary" type="submit" id="submitBtn">Submit result <span class="kbd">↵</span></button>
+        <button class="btn btn-amber" type="button" id="skipBtn" onclick="skipPilot()" ${canSkip ? '' : 'disabled'}>Not here → priority</button>
+      </div>
+      <p class="hint">${canSkip
+        ? '<b>Not here</b> lets the next pilot play now. This pilot moves to the front for the turn after.'
+        : 'Nobody else is waiting, so there is no one to call instead.'}</p>
+    </form>
+  </div>`;
+  focusFirst();
+}
+
+function resultFields(s, v, prefix = '') {
+  if (s.kind === 'sprint') {
+    return `<div class="two">
+      <div><label class="tag field-label" for="${prefix}time">Build time · seconds</label>
+        <input class="input" id="${prefix}time" type="number" inputmode="decimal" min="0.1" step="0.1" placeholder="38.5" value="${esc(v.time)}" oninput="setVal('time', this.value, '${prefix}')"></div>
+      <div><span class="tag field-label">Result</span>
+        <div class="seg">
+          <button type="button" class="win ${v.outcome === 'Win' ? 'on' : ''}" onclick="setOutcome('Win', this)">Win</button>
+          <button type="button" class="lose ${v.outcome === 'No Win' ? 'on' : ''}" onclick="setOutcome('No Win', this)">No win</button>
+        </div></div>
+    </div>`;
+  }
+  const label = s.kind === 'code' ? 'Code score · tap or type' : `${esc(s.name)} score · points`;
+  const presets = s.kind === 'code'
+    ? `<div class="presets">${BOOT.codePresets.map((p) => `<button type="button" class="preset ${String(v.score) === String(p) ? 'on' : ''}" onclick="setPreset(${p}, this, '${prefix}')">${p}</button>`).join('')}</div>`
+    : '';
+  return `<div style="display:grid;gap:10px">
+    <label class="tag field-label" for="${prefix}score" style="margin:0">${label}</label>
+    ${presets}
+    <input class="input" id="${prefix}score" type="number" inputmode="numeric" min="0" step="1" placeholder="Score" value="${esc(v.score)}" oninput="setVal('score', this.value, '${prefix}')">
+  </div>`;
+}
+
+function focusFirst() {
+  // Only on wide screens: on a phone, focusing pops the keyboard over the pilot's name.
+  if (window.matchMedia('(min-width: 980px)').matches) {
+    const el = $('score') || $('time');
+    if (el) el.focus({ preventScroll: true });
+  }
+}
+
+let editVals = null;
+function target(prefix) { return prefix ? editVals : form; }
+function setVal(k, v, prefix) {
+  target(prefix)[k] = v;
+  if (k === 'score') document.querySelectorAll(`${prefix ? '#modalForm' : '#resultForm'} .preset`).forEach((b) => b.classList.toggle('on', b.textContent === String(v)));
+}
+function setPreset(p, btn, prefix) {
+  const input = $(`${prefix}score`);
+  input.value = p;
+  setVal('score', String(p), prefix);
+}
+function setOutcome(o, btn) {
+  const isModal = !!btn.closest('#modalForm');
+  (isModal ? editVals : form).outcome = o;
+  btn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+}
+
+function renderDeck() {
+  const q = data.queue;
+  $('deckCount').textContent = q.length;
+  if (!q.length) { $('deck').innerHTML = `<li style="display:block" class="empty">No one in line.</li>`; return; }
+  $('deck').innerHTML = q.map((p, i) => `
+    <li class="${i === 0 ? 'head' : ''}">
+      <span class="n">${pad(i + 1)}</span>
+      <span class="id">#${esc(p.pilotId)}</span>
+      <span class="nm">${esc(p.name)}${p.priority ? `<div class="sub">Missed ${p.skips}× · returns first</div>` : ''}</span>
+      <span>${i === 0 ? '<span class="pill up">Up</span>' : p.priority ? '<span class="pill p">Priority</span>' : ''}</span>
+    </li>`).join('');
+}
+
+function renderDone() {
+  const d = data.done;
+  $('doneCount').textContent = d.length;
+  if (!d.length) { $('doneTable').innerHTML = `<div class="empty">No results yet at this station.</div>`; return; }
+  $('doneTable').innerHTML = `<table>
+    <thead><tr><th>ID</th><th>Pilot</th><th>Result</th><th>Time</th><th></th></tr></thead>
+    <tbody>${d.map((p) => `
+      <tr class="${p.pilotId === freshId ? 'fresh' : ''}">
+        <td class="mono" style="font-weight:700">#${esc(p.pilotId)}</td>
+        <td style="font-weight:600">${esc(p.name)}</td>
+        <td class="res ${p.outcome === 'No Win' ? 'lose' : ''}">${esc(p.result)}</td>
+        <td class="t">${hhmm(p.recordedAt)}</td>
+        <td style="text-align:right"><button class="edit-btn" onclick="openEdit('${esc(p.pilotId)}')">Edit</button></td>
+      </tr>`).join('')}</tbody></table>`;
+  freshId = '';
+}
+
+/* ─────────────────────────── Actions ─────────────────────────── */
+function lock(on) {
+  busy = on;
+  ['submitBtn', 'skipBtn'].forEach((id) => { const b = $(id); if (b && on) b.disabled = true; });
+}
+
+async function submitResult(e) {
+  e.preventDefault();
+  if (busy || !data || !data.queue[0]) return;
+  const s = st(station);
+  const head = data.queue[0];
+  if (s.kind === 'sprint') {
+    if (!(Number(form.time) > 0)) return toast('Enter the build time in seconds.', 'warn');
+    if (!form.outcome) return toast('Choose Win or No win.', 'warn');
+  } else if (form.score === '' || !(Number(form.score) >= 0)) {
+    return toast('Enter a score first.', 'warn');
+  }
+  lock(true);
+  const values = Object.assign({}, form);
+  headKey = '';
+  const res = await run({ action: 'submit', pilotId: head.pilotId, values });
+  if (res) { freshId = head.pilotId; renderDone(); }
+  else { headKey = ''; renderNow(); }
+  lock(false);
+}
+
+async function skipPilot() {
+  if (busy || !data || data.queue.length < 2) return;
+  lock(true);
+  headKey = '';
+  const res = await run({ action: 'skip', pilotId: data.queue[0].pilotId });
+  if (!res) renderNow();
+  lock(false);
+}
+
+function openEdit(pilotId) {
+  const p = data.done.find((x) => x.pilotId === pilotId);
+  if (!p) return;
+  const s = st(station);
+  editVals = { score: p.score === '' ? '' : String(p.score), time: p.time === '' ? '' : String(p.time), outcome: p.outcome || '' };
+  $('modalTitle').textContent = `Fix result · #${p.pilotId}`;
+  $('modalForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    const res = await run({ action: 'edit', pilotId, values: editVals });
+    busy = false;
+    if (res) closeModal();
+  };
+  $('modalForm').innerHTML = `
+    <div style="font-weight:700;font-size:18px">${esc(p.name)} <span class="tag">now ${esc(p.result)}</span></div>
+    ${resultFields(s, editVals, 'm_')}
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" type="button" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" type="submit">Save change</button>
+    </div>`;
+  $('modal').hidden = false;
+  setTimeout(() => { const el = $('m_score') || $('m_time'); if (el) el.focus(); }, 30);
+}
+function closeModal() { $('modal').hidden = true; editVals = null; }
+$('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
+
+function askPin() {
+  $('modalTitle').textContent = 'Event PIN';
+  $('modalForm').innerHTML = `
+    <p class="hint" style="font-size:15px">Enter the PIN the event lead gave you. This device keeps it for the day.</p>
+    <input class="input" id="pinInput" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+    <div class="modal-actions"><button class="btn btn-primary btn-sm" type="submit">Unlock</button></div>`;
+  $('modalForm').onsubmit = (e) => {
+    e.preventDefault();
+    localStorage.setItem(LS.pin, $('pinInput').value.trim());
+    closeModal();
+    station ? refresh() : run({ action: 'state', station: STATIONS[0].id }, { quiet: true });
+  };
+  $('modal').hidden = false;
+  setTimeout(() => $('pinInput').focus(), 30);
+}
+
+/* ─────────────────────────── Feedback ─────────────────────────── */
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  if (window.matchMedia('(max-width: 640px)').matches) $('toasts').innerHTML = '';
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), kind === 'err' ? 6000 : 3600);
+}
+function showError(msg) { const b = $('errBar'); b.textContent = msg; b.hidden = false; }
+
+/* ─────────────────────────── Demo backend (only when opened outside Apps Script) ─────────────────────────── */
+const Demo = (() => {
+  const names = [
+    ['Rohan Kulkarni', 'Student', 'Fergusson College', 'Pune', 'Maharashtra'],
+    ['Meera Nair', 'Working Professional', 'AeroTech Systems', 'Bengaluru', 'Karnataka'],
+    ['Kabir Deshmukh', 'Student', 'St. Xavier High School', 'Thane', 'Maharashtra'],
+    ['Ananya Joshi', 'Other', 'Robotics hobbyist', 'Mumbai', 'Maharashtra'],
+    ['Vikram Rao', 'Working Professional', 'SkyGrid Labs', 'Hyderabad', 'Telangana'],
+    ['Ishita Sharma', 'Student', 'DPS R.K. Puram', 'New Delhi', 'Delhi'],
+    ['Arjun Menon', 'Student', 'IIT Madras', 'Chennai', 'Tamil Nadu'],
+    ['Sana Qureshi', 'Working Professional', 'Infosys', 'Mysuru', 'Karnataka'],
+  ];
+  const ids = ['4102', '5829', '7314', '8940', '2651', '6017', '3388', '9145'];
+  const pilots = {};
+  const runs = [];
+  let seq = 0, clock = Date.now() - 3600e3;
+  ids.forEach((id, i) => {
+    const [name, category, affiliation, city, state] = names[i];
+    pilots[id] = { name, category, affiliation, city, state };
+    STATIONS.forEach((s, j) => { if ((i + j) % 3 !== 2) runs.push({ pilotId: id, station: s.id, status: 'WAITING', seq: ++seq, priorityAt: 0, skips: 0 }); });
+  });
+  // A few finished runs so the table is not empty.
+  [['pluto_hoop', '4102', { score: 85 }], ['code', '5829', { score: 75 }], ['build_sprint', '4102', { time: 42.8, outcome: 'Win' }], ['drone_simulator', '5829', { score: 940 }]]
+    .forEach(([sid, id, v]) => { const r = runs.find((x) => x.station === sid && x.pilotId === id); if (r) finish(r, v, (clock += 60e3)); });
+
+  function summary(s, v) { return s.kind === 'sprint' ? `${Math.round(v.time * 10) / 10}s · ${v.outcome}` : `${v.score} pts`; }
+  function finish(r, v, at) {
+    const s = st(r.station);
+    Object.assign(r, { status: 'DONE', score: s.kind === 'sprint' ? '' : Number(v.score), time: s.kind === 'sprint' ? Number(v.time) : '', outcome: v.outcome || '', result: summary(s, v), recordedAt: at });
+  }
+  function order(sid) {
+    let last = 0; const waiting = [];
+    runs.forEach((r) => { if (r.station !== sid) return; if (r.status === 'DONE') last = Math.max(last, r.recordedAt); else waiting.push(r); });
+    const o = waiting.filter((r) => r.status === 'PRIORITY').sort((a, b) => a.priorityAt - b.priorityAt)
+      .concat(waiting.filter((r) => r.status === 'WAITING').sort((a, b) => a.seq - b.seq));
+    const h = o.findIndex((r) => !(r.status === 'PRIORITY' && r.priorityAt > last));
+    if (h > 0) o.unshift(o.splice(h, 1)[0]);
+    return o;
+  }
+  function state(sid) {
+    const info = (r) => Object.assign({ pilotId: r.pilotId }, pilots[r.pilotId]);
+    const c = {};
+    STATIONS.forEach((s) => { c[s.id] = { waiting: runs.filter((r) => r.station === s.id && r.status !== 'DONE').length, done: runs.filter((r) => r.station === s.id && r.status === 'DONE').length }; });
+    return {
+      ok: true, station: sid, counts: c,
+      queue: order(sid).map((r) => Object.assign(info(r), { priority: r.status === 'PRIORITY', skips: r.skips })),
+      done: runs.filter((r) => r.station === sid && r.status === 'DONE').sort((a, b) => b.recordedAt - a.recordedAt)
+        .map((r) => Object.assign(info(r), { score: r.score, time: r.time, outcome: r.outcome, result: r.result, recordedAt: r.recordedAt })),
+    };
+  }
+  function api(req) {
+    $('demoFlag').hidden = false;
+    const s = st(req.station);
+    if (!s) return { ok: false, error: 'USER', message: 'Pick a station first.' };
+    const q = order(s.id);
+    let notice = '';
+    if (req.action === 'skip') {
+      if (!q[0] || q[0].pilotId !== req.pilotId) return { ok: false, error: 'USER', message: 'The line changed on another screen. It has been refreshed.' };
+      Object.assign(q[0], { status: 'PRIORITY', priorityAt: Date.now(), skips: q[0].skips + 1 });
+      notice = `${pilots[req.pilotId].name} #${req.pilotId} marked not available. They are first in line after this turn.`;
+    } else if (req.action === 'submit') {
+      if (!q[0] || q[0].pilotId !== req.pilotId) return { ok: false, error: 'USER', message: 'The line changed on another screen. It has been refreshed; nothing was saved.' };
+      finish(q[0], req.values, Date.now());
+      notice = `Saved ${q[0].result} for ${pilots[req.pilotId].name} #${req.pilotId}.`;
+    } else if (req.action === 'edit') {
+      const r = runs.find((x) => x.station === s.id && x.pilotId === req.pilotId && x.status === 'DONE');
+      const v = req.values;
+      if (s.kind === 'sprint' ? !(Number(v.time) > 0) || !v.outcome : !(Number(v.score) >= 0) || v.score === '') return { ok: false, error: 'USER', message: 'Fill in the result first.' };
+      Object.assign(r, { score: s.kind === 'sprint' ? '' : Number(v.score), time: s.kind === 'sprint' ? Number(v.time) : '', outcome: v.outcome || '', result: summary(s, v) });
+      notice = `Changed ${pilots[req.pilotId].name} #${req.pilotId} to ${r.result}.`;
+    } else if (req.action === 'sync') {
+      notice = 'Registrations synced (demo: nothing new).';
+    }
+    return Object.assign(state(s.id), { notice });
+  }
+  return { api };
+})();
+
+/* ─────────────────────────── Start ─────────────────────────── */
+if (API_URL && !localStorage.getItem(LS.pin)) askPin();
+if (st(station)) { showConsole(); refresh(); } else { showPicker(); }
+tick();
+</script>
+</body>
+</html>
