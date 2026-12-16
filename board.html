@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard · Drona Tech Fest</title>
+<link rel="icon" type="image/png" href="assets/pluto-drone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1D252C; --ink-2: #4A5568; --ink-3: #5F6C7D;
+    --paper: #F4F7FC; --line: #DDE4ED; --blue: #3D82F5;
+    --green-text: #047857; --gold: #FCD34D;
+    --bw: 3px; --r: 8px; --sh: 6px 6px 0 var(--ink);
+    --f-display: 'Unbounded', system-ui, sans-serif;
+    --f-text: 'Geologica', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--f-text); color: var(--ink); font-variant-numeric: tabular-nums;
+    background-color: var(--paper);
+    background-image: linear-gradient(rgba(61,130,245,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(61,130,245,.07) 1px, transparent 1px);
+    background-size: 24px 24px;
+    min-height: 100vh; -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 24px; background: var(--ink); color: #fff; }
+  .mark { width: 46px; height: 46px; display: grid; place-items: center; background: #fff; border-radius: var(--r); box-shadow: 3px 3px 0 var(--blue); }
+  .mark img { width: 36px; height: 36px; }
+  header h1 { margin: 0; font-family: var(--f-display); font-size: clamp(20px, 2.4vw, 32px); letter-spacing: -.02em; }
+  header .sub { margin-left: auto; color: #A0AEC0; font-size: 15px; }
+  .demo { font-size: 12px; font-weight: 700; background: #F59E0B; color: var(--ink); padding: 3px 8px; border-radius: 3px; }
+
+  main { display: grid; gap: 22px; padding: 22px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .col { background: #fff; border: var(--bw) solid var(--ink); border-radius: var(--r); box-shadow: var(--sh); overflow: hidden; }
+  .band { padding: 12px 16px; background: var(--st); color: var(--st-ink); border-bottom: var(--bw) solid var(--ink); }
+  .band b { display: block; font-family: var(--f-display); font-size: clamp(18px, 1.7vw, 24px); }
+  .band span { font-size: 13px; font-weight: 600; opacity: .85; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 1.5px solid var(--line); font-size: clamp(15px, 1.25vw, 19px); }
+  li:last-child { border-bottom: 0; }
+  .pl { font-family: var(--f-display); font-weight: 800; color: var(--ink-3); }
+  .nm { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm small { font-weight: 500; color: var(--ink-3); margin-left: 6px; }
+  .v { font-family: var(--f-display); font-weight: 700; color: var(--green-text); white-space: nowrap; }
+  li.first { padding: 18px 16px; background: #FFF8E1; font-size: clamp(18px, 1.6vw, 24px); }
+  li.first .pl { display: grid; place-items: center; width: 40px; height: 40px; background: var(--gold); color: var(--ink); border: var(--bw) solid var(--ink); border-radius: 50%; font-size: 17px; }
+  .none { padding: 30px 16px; color: var(--ink-3); text-align: center; }
+  footer { padding: 0 24px 22px; color: var(--ink-3); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark"><img src="assets/pluto-drone.png" alt=""></div>
+  <h1>Leaderboard</h1>
+  <span class="demo" id="demo" hidden>Demo data</span>
+  <span class="sub" id="updated"></span>
+</header>
+<main id="board"></main>
+<footer>Score stations: highest score leads. Build Sprint: fastest build time leads.</footer>
+
+<script>
+// Same Apps Script web app as the coach page. Leave '' to show demo data.
+const API_URL = 'https://script.google.com/macros/s/AKfycbwcIg3Z5pDCTbwoy36RtHreuDfQb-m208naekepbYV1_Ao31FtPgtgERhf_d4TN3m6n/exec';
+const REFRESH_MS = 15000;
+const COLORS = {
+  pluto_hoop: ['#3D82F5', '#fff'], code: ['#6366F1', '#fff'],
+  build_sprint: ['#06B6D4', '#1D252C'], drone_simulator: ['#1A3767', '#fff'],
+};
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+
+const DEMO = { ok: true, stations: [
+  { id: 'pluto_hoop', name: 'Pluto Hoop', kind: 'score', leaders: [{ place: 1, pilotId: '4102', name: 'Rohan', display: '85 pts' }, { place: 2, pilotId: '5829', name: 'Meera', display: '60 pts' }] },
+  { id: 'code', name: 'Code', kind: 'code', leaders: [{ place: 1, pilotId: '5829', name: 'Meera', display: '75 pts' }] },
+  { id: 'build_sprint', name: 'Build Sprint', kind: 'sprint', leaders: [{ place: 1, pilotId: '4102', name: 'Rohan', display: '42.8s' }, { place: 2, pilotId: '7314', name: 'Kabir', display: '51.3s' }] },
+  { id: 'drone_simulator', name: 'Drone Simulator', kind: 'score', leaders: [] },
+] };
+
+function load() {
+  if (!API_URL) { $('demo').hidden = false; return Promise.resolve(DEMO); }
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'board' }) })
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+
+function render(res) {
+  $('board').innerHTML = res.stations.map((s) => {
+    const [bg, fg] = COLORS[s.id] || ['#3D82F5', '#fff'];
+    const rows = s.leaders.map((l) => `
+      <li class="${l.place === 1 ? 'first' : ''}">
+        <span class="pl">${l.place === 1 ? '1' : pad(l.place)}</span>
+        <span class="nm">${esc(l.name)}<small>#${esc(l.pilotId)}</small></span>
+        <span class="v">${esc(l.display)}</span>
+      </li>`).join('');
+    return `<section class="col" style="--st:${bg};--st-ink:${fg}">
+      <div class="band"><b>${esc(s.name)}</b><span>${s.kind === 'sprint' ? 'Fastest build' : 'Top score'}</span></div>
+      ${rows ? `<ol>${rows}</ol>` : '<div class="none">No results yet. Be the first!</div>'}
+    </section>`;
+  }).join('');
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function refresh() {
+  load().then((res) => { if (res && res.ok) render(res); }).catch(() => { $('updated').textContent = 'Reconnecting…'; });
+}
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>
