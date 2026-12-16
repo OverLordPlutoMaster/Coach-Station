@@ -188,6 +188,16 @@
   .coach-name .input { height: 48px; font-family: var(--f-text); font-size: 16px; font-weight: 500; }
 
   /* ── Console ───────────────────────────── */
+  .back-btn {
+    margin-bottom: 18px; min-height: 52px; padding: 10px 18px 10px 10px;
+    background: #fff; font-size: 17px; gap: 12px;
+  }
+  .back-btn:hover { background: var(--blue-tint); }
+  .back-arrow {
+    display: grid; place-items: center; width: 34px; height: 34px;
+    background: var(--ink); color: #fff; border-radius: 4px; font-size: 20px; line-height: 1;
+  }
+  @media (max-width: 640px) { .back-btn { width: 100%; justify-content: flex-start; } }
   .station-strip {
     display: flex; align-items: stretch; gap: 0; margin-bottom: 22px;
     background: var(--card);
@@ -362,7 +372,6 @@
   <div class="link" id="link" title="Connection to the event sheet">
     <span class="led pulse" id="led"></span><span id="linkText">CONNECTING</span><span class="clock" id="clock"></span>
   </div>
-  <button class="tb-btn" id="switchBtn" hidden onclick="showPicker()"><span class="chip" id="switchChip"></span><span id="switchText">Station</span><span class="sw">&nbsp;· Switch</span></button>
 </header>
 
 <main class="wrap">
@@ -372,7 +381,7 @@
   <section id="picker" hidden>
     <div class="picker-head">
             <h1>Which station are you running?</h1>
-      <p>Pick your station. This device remembers it until you switch.</p>
+      <p>Pick your station. This device remembers it until you tap “Change station”.</p>
     </div>
     <div class="tiles" id="tiles"></div>
     <div class="coach-name">
@@ -383,6 +392,10 @@
 
   <!-- Console -->
   <section id="console" hidden>
+    <button class="btn back-btn" type="button" onclick="showPicker()">
+      <span class="back-arrow" aria-hidden="true">←</span>
+      <span>Change station</span>
+    </button>
     <div class="station-strip" id="strip">
       <div class="code" id="stripCode">STN</div>
       <div class="title"><div class="tag">Now running</div><h1 id="stripName">Station</h1></div>
@@ -518,7 +531,6 @@ function setLink(state) {
 function showPicker() {
   $('console').hidden = true;
   $('picker').hidden = false;
-  $('switchBtn').hidden = true;
   $('coachInput').value = localStorage.getItem(LS.coach) || '';
   renderTiles();
   if (!Object.keys(counts).length) run({ action: 'state', station: STATIONS[0].id }, { quiet: true });
@@ -542,9 +554,6 @@ function showConsole() {
   document.documentElement.style.setProperty('--st-ink', fg);
   $('picker').hidden = true;
   $('console').hidden = false;
-  $('switchBtn').hidden = false;
-  $('switchText').textContent = s.code;
-  $('switchChip').style.background = bg;
   $('stripCode').textContent = s.code;
   $('stripName').textContent = s.name;
   $('now').innerHTML = `<div class="box now"><div class="empty"><div class="big">Loading…</div>Reading the line from the sheet.</div></div>`;
