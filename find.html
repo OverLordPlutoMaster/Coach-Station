@@ -103,16 +103,11 @@
 <main class="wrap">
   <section id="ask">
     <h1>Find your Pilot ID</h1>
-    <p class="lead">Enter the phone number and email you registered with. Show your Pilot ID at each station.</p>
+    <p class="lead">Enter the phone number <b>or</b> email you registered with. Show your Pilot ID at each station.</p>
     <form class="box" id="form" novalidate>
       <div>
-        <label for="phone">WhatsApp / phone number</label>
-        <input class="input" id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" required>
-      </div>
-      <div>
-        <label for="email">Email</label>
-        <input class="input" id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
-        <p class="help">Both must match your registration.</p>
+        <label for="q">Phone number or email</label>
+        <input class="input" id="q" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="98765 43210 or you@example.com" required>
       </div>
       <div class="msg" id="msg" hidden></div>
       <button class="btn" id="go" type="submit">Show my Pilot ID</button>
@@ -120,15 +115,7 @@
   </section>
 
   <section id="result" hidden>
-    <div class="box pass">
-      <div class="pass-band"><span>Pilot pass</span><img src="assets/pluto-drone.png" alt=""></div>
-      <div class="pass-body">
-        <div class="hi" id="hi"></div>
-        <div class="pid"><small>#</small><span id="pid"></span></div>
-        <p class="tip">Take a screenshot. Coaches call you by name and Pilot ID.</p>
-      </div>
-      <ul class="stations" id="stations"></ul>
-    </div>
+    <div id="passes" style="display:grid;gap:22px"></div>
     <div class="row-actions">
       <button class="btn btn-light" id="refresh" type="button">↻ Refresh</button>
       <button class="btn btn-light" id="other" type="button">Someone else</button>
@@ -144,32 +131,32 @@ const LS = 'pilot.lookup';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function lookup(phone, email) {
+function lookup(query) {
   if (!API_URL) {
-    return Promise.resolve({ ok: true, found: true, pilotId: '9759', firstName: 'Ashish', stations: [
+    return Promise.resolve({ ok: true, found: true, pilots: [{ pilotId: '9759', firstName: 'Ashish', stations: [
       { name: 'Pluto Hoop', status: 'done', result: '80 pts' },
       { name: 'Code', status: 'waiting', ahead: 0 },
       { name: 'Build Sprint', status: 'priority', ahead: 1 },
       { name: 'Drone Simulator', status: 'waiting', ahead: 4 },
-    ] });
+    ] }] });
   }
   return fetch(API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // no CORS preflight
-    body: JSON.stringify({ action: 'lookup', phone, email }),
+    body: JSON.stringify({ action: 'lookup', query }),
   }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 }
 
 function showMsg(text) { $('msg').textContent = text; $('msg').hidden = !text; }
 
-async function run(phone, email, { fromSaved = false } = {}) {
+async function run(query, { fromSaved = false } = {}) {
   $('go').disabled = true; $('refresh').disabled = true;
   $('go').textContent = 'Looking up…';
   try {
-    const res = await lookup(phone, email);
+    const res = await lookup(query);
     if (!res.ok) { showAsk(); return showMsg(res.message || 'Something went wrong. Try again.'); }
     if (!res.found) { showAsk(); return showMsg(res.message); }
-    localStorage.setItem(LS, JSON.stringify({ phone, email }));
+    localStorage.setItem(LS, JSON.stringify({ query }));
     render(res);
   } catch (_) {
     if (fromSaved) showAsk();
@@ -180,10 +167,8 @@ async function run(phone, email, { fromSaved = false } = {}) {
   }
 }
 
-function render(res) {
-  $('hi').textContent = `Hi ${res.firstName}, your Pilot ID is`;
-  $('pid').textContent = res.pilotId;
-  $('stations').innerHTML = res.stations.map((s) => {
+function stationRows(stations) {
+  return stations.map((s) => {
     let pill, sub;
     if (s.status === 'done') { pill = '<span class="pill done">Done</span>'; sub = s.result ? `Result: ${esc(s.result)}` : 'Completed'; }
     else if (s.ahead === 0) { pill = '<span class="pill next">You\'re up</span>'; sub = 'Head to this station now'; }
@@ -192,7 +177,20 @@ function render(res) {
       sub = `${s.ahead} ${s.ahead === 1 ? 'person' : 'people'} ahead of you`;
     }
     return `<li><div><div class="st-name">${esc(s.name)}</div><div class="st-sub">${sub}</div></div>${pill}</li>`;
-  }).join('') || '<li><div class="st-sub">No activities on your registration.</div></li>';
+  }).join('') || '<li><div class="st-sub">No activities on this registration.</div></li>';
+}
+
+function render(res) {
+  $('passes').innerHTML = res.pilots.map((p) => `
+    <div class="box pass">
+      <div class="pass-band"><span>Pilot pass</span><img src="assets/pluto-drone.png" alt=""></div>
+      <div class="pass-body">
+        <div class="hi">Hi ${esc(p.firstName)}, your Pilot ID is</div>
+        <div class="pid"><small>#</small>${esc(p.pilotId)}</div>
+        <p class="tip">Take a screenshot. Coaches call you by name and Pilot ID.</p>
+      </div>
+      <ul class="stations">${stationRows(p.stations)}</ul>
+    </div>`).join('');
   $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   $('ask').hidden = true; $('result').hidden = false;
   showMsg('');
@@ -202,17 +200,17 @@ function showAsk() { $('result').hidden = true; $('ask').hidden = false; }
 
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const phone = $('phone').value.trim(), email = $('email').value.trim();
-  if (phone.replace(/\D/g, '').length < 8) return showMsg('Enter the phone number you registered with.');
-  if (!/^\S+@\S+\.\S+$/.test(email)) return showMsg('Enter the email you registered with.');
-  run(phone, email);
+  const q = $('q').value.trim();
+  const ok = q.includes('@') ? /^\S+@\S+\.\S+$/.test(q) : q.replace(/\D/g, '').length >= 10;
+  if (!ok) return showMsg('Enter the full phone number or email you registered with.');
+  run(q);
 });
-$('refresh').addEventListener('click', () => { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s) run(s.phone, s.email); });
-$('other').addEventListener('click', () => { localStorage.removeItem(LS); $('phone').value = ''; $('email').value = ''; showAsk(); $('phone').focus(); });
+$('refresh').addEventListener('click', () => { const s = JSON.parse(localStorage.getItem(LS) || 'null'); if (s && s.query) run(s.query); });
+$('other').addEventListener('click', () => { localStorage.removeItem(LS); $('q').value = ''; showAsk(); $('q').focus(); });
 
 // A returning visitor on their own phone sees their pass straight away.
 const saved = JSON.parse(localStorage.getItem(LS) || 'null');
-if (saved) { $('phone').value = saved.phone; $('email').value = saved.email; run(saved.phone, saved.email, { fromSaved: true }); }
+if (saved && saved.query) { $('q').value = saved.query; run(saved.query, { fromSaved: true }); }
 </script>
 </body>
 </html>
