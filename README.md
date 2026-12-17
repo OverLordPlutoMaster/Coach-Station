@@ -22,9 +22,9 @@ Pages for the Drona Aviation Tech Fest activity stations: Pluto Hoop, Code, Buil
 
 ### Build Sprint batches
 
-1–5 pilots build at the same time against one clock. The fastest finisher wins the batch.
+Any number of pilots build at the same time against one clock. The fastest finisher wins the batch.
 
-1. Pick the batch size, then tap **Set up batch**. It takes the next pilots in line.
+1. Pick the batch size: 1 to 5, or **5+** to choose any number up to everyone waiting. Then tap **Set up batch**. It takes the next pilots in line.
    To hand-pick instead, tap **+ Batch** next to anyone in On deck.
 2. While the pilots get ready, **Remove** puts a pilot back in their place in line.
    **Not here** sends them to the front for the next batch.

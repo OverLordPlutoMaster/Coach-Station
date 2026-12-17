@@ -315,10 +315,15 @@
 
   /* Build Sprint batch */
   .batch-body { padding: 16px 20px 20px; display: grid; gap: 16px; }
-  .size-seg { display: grid; grid-template-columns: repeat(5, 1fr); border: var(--bw) solid var(--ink); border-radius: var(--r); overflow: hidden; height: 54px; }
+  .size-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: var(--bw) solid var(--ink); border-radius: var(--r); overflow: hidden; height: 54px; }
   .size-seg button { border: 0; background: #fff; font-family: var(--f-display); font-weight: 700; font-size: 20px; }
   .size-seg button + button { border-left: var(--bw) solid var(--ink); }
   .size-seg button.on { background: var(--ink); color: #fff; }
+  .size-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .size-more button { min-width: 48px; height: 48px; padding: 0 12px; border: var(--bw) solid var(--ink); border-radius: var(--r); background: #fff; font-weight: 700; font-size: 16px; }
+  .size-more button:disabled { opacity: .4; cursor: not-allowed; }
+  .size-more .input { width: 88px; height: 48px; padding: 0 8px; text-align: center; font-size: 22px; }
+  .size-more .hint { margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip-p { padding: 6px 10px; border: 2px solid var(--ink); border-radius: 4px; background: var(--blue-tint); font-weight: 600; font-size: 14px; }
   .chip-p b { font-family: var(--f-num); margin-right: 4px; }
@@ -569,6 +574,7 @@ let formPilot = '';              // which pilot the typed values belong to
 let tops = {};                   // the leader at every station
 let deckFilter = '';             // On deck search
 let batchSize = Number(localStorage.getItem(LS.batchSize)) || 5;
+let sizeMore = batchSize > 5;    // "5+" is picked: the coach types any size up to everyone waiting
 let clockOffset = 0;             // server clock minus this device's clock, for the batch stopwatch
 let laps = {};                   // Build Sprint: { pilotId: { time, dnf } } for the batch on screen
 let lapsFor = '';                // which batch those are
@@ -828,7 +834,7 @@ function renderDeck() {
   // At Build Sprint the batch has its own card, so On deck lists only who is still waiting.
   const line = sprint ? data.queue.filter((p) => !p.up) : data.queue;
   const b = data.batch;
-  const full = b && b.ids.length >= (data.maxBatch || 5);
+  const full = b && b.ids.length >= maxBatch();
   $('deckCount').textContent = line.length;
   if (!line.length) { $('deck').innerHTML = `<li style="display:block" class="empty">No one in line.</li>`; return; }
   const rows = line.map((p, i) => ({ p, i })).filter(({ p }) => !deckFilter
@@ -932,14 +938,17 @@ async function callNow(pilotId) {
 }
 
 /* ─────────────────────────── Build Sprint batches ─────────────────────────── */
-// Up to data.maxBatch pilots build at once. The coach sets up the batch, starts one
+// Any number of pilots build at once, unless the server sets a limit. The coach sets up the batch, starts one
 // clock for all of them, and taps Stop as each pilot finishes. Fastest build wins.
+
+/** The server's limit: 0 means none. An Apps Script from before "5+" existed sends 5. */
+function maxBatch() { return data.maxBatch === 0 ? Infinity : data.maxBatch || 5; }
 
 function nextBatchIds() {
   const line = data.queue.filter((p) => !p.up);
   // Pilots who were just marked "not here" wait one batch, the same as at other stations.
   const ready = line.filter((p) => !p.cooling).concat(line.filter((p) => p.cooling));
-  return ready.slice(0, batchSize).map((p) => p.pilotId);
+  return ready.slice(0, Math.min(batchSize, maxBatch())).map((p) => p.pilotId);
 }
 
 function elapsed(b) { return b && b.startedAt ? Math.max(0, Date.now() + clockOffset - b.startedAt) / 1000 : 0; }
@@ -960,11 +969,11 @@ function lap(id) { return laps[id] || (laps[id] = { time: '', dnf: false }); }
 function renderBatch() {
   const b = data.batch;
   const members = data.queue.filter((p) => p.up);
-  const key = b ? `${station}:b:${b.id}:${b.startedAt}:${b.ids.join(',')}` : `${station}:nb:${batchSize}:${nextBatchIds().join(',')}`;
+  const key = b ? `${station}:b:${b.id}:${b.startedAt}:${b.ids.join(',')}` : nextBatchKey();
   if (key === headKey) return;
   headKey = key;
   loadLaps(b);
-  const max = data.maxBatch || 5;
+  const max = maxBatch();
 
   if (!b) {
     if (!data.queue.length) {
@@ -972,20 +981,33 @@ function renderBatch() {
         Nobody is waiting for Build Sprint. New registrations show up here on their own.</div></div>`;
       return;
     }
-    const next = nextBatchIds().map((id) => data.queue.find((p) => p.pilotId === id));
+    const most = Math.min(max, data.queue.length);
+    const more = sizeMore && max > 5;
+    const typing = document.activeElement && document.activeElement.id === 'sizeIn';
     $('now').innerHTML = `
     <div class="box now">
       <div class="box-head"><h2>Next batch</h2></div>
       <div class="batch-body">
         <div><span class="tag field-label">Pilots in this batch</span>
-          <div class="size-seg">${Array.from({ length: max }, (_, i) => i + 1).map((n) =>
-            `<button type="button" class="${n === batchSize ? 'on' : ''}" onclick="setBatchSize(${n})">${n}</button>`).join('')}</div></div>
+          <div class="size-seg">${Array.from({ length: Math.min(max, 5) }, (_, i) => i + 1).map((n) =>
+            `<button type="button" class="${!more && n === batchSize ? 'on' : ''}" onclick="setBatchSize(${n})">${n}</button>`).join('')}${max > 5
+            ? `<button type="button" class="${more ? 'on' : ''}" onclick="openSizeMore()" aria-label="More than 5">5+</button>` : ''}</div>
+          ${more ? `<div class="size-more">
+            <button type="button" id="sizeDown" onclick="stepBatchSize(-1)" aria-label="One fewer">−</button>
+            <input class="input" id="sizeIn" type="number" inputmode="numeric" min="1" max="${most}" step="1" value="${Math.min(batchSize, most)}"
+              oninput="typeBatchSize(this.value)" onblur="this.value = nextBatchIds().length" aria-label="Pilots in this batch, 1 to ${most}">
+            <button type="button" id="sizeUp" onclick="stepBatchSize(1)" aria-label="One more">+</button>
+            <button type="button" onclick="setBatchSize(${most}, true)">All ${most}</button>
+            <p class="hint">Any number from 1 to ${most}.</p>
+          </div>` : ''}</div>
         <div><span class="tag field-label">Next in line</span>
-          <div class="chips">${next.map((p) => `<span class="chip-p"><b>#${esc(p.pilotId)}</b>${esc(p.name)}</span>`).join('')}</div></div>
-        <button class="btn btn-primary" type="button" onclick="setupBatch()">Set up batch of ${next.length}</button>
+          <div class="chips" id="nextChips"></div></div>
+        <button class="btn btn-primary" type="button" id="setupBtn" onclick="setupBatch()"></button>
         <p class="hint">Or hand-pick: tap <b>+ Batch</b> next to anyone in On deck.</p>
       </div>
     </div>`;
+    fillNextBatch();
+    if (typing && $('sizeIn')) $('sizeIn').focus();   // the line refreshed while the coach was typing
     return;
   }
 
@@ -1028,13 +1050,42 @@ function renderBatch() {
           <button class="btn btn-primary" type="button" onclick="startBatch()" ${members.length ? '' : 'disabled'}>▶ Start the clock</button>
           <button class="btn btn-ghost" type="button" onclick="cancelBatch()">Cancel batch</button>
         </div>
-        <p class="hint">${members.length < max ? `Room for ${max - members.length} more: tap <b>+ Batch</b> in On deck. ` : ''}<b>Remove</b> puts a pilot back in their place in line. <b>Not here</b> sends them to the front for the next batch.</p>`}
+        <p class="hint">${max === Infinity ? 'To add more pilots, tap <b>+ Batch</b> in On deck. ' : members.length < max ? `Room for ${max - members.length} more: tap <b>+ Batch</b> in On deck. ` : ''}<b>Remove</b> puts a pilot back in their place in line. <b>Not here</b> sends them to the front for the next batch.</p>`}
     </div>
   </div>`;
   updatePlaces();
 }
 
-function setBatchSize(n) { batchSize = n; localStorage.setItem(LS.batchSize, n); headKey = ''; renderBatch(); }
+function nextBatchKey() { return `${station}:nb:${sizeMore}:${batchSize}:${data.queue.length}:${maxBatch()}:${nextBatchIds().join(',')}`; }
+
+/** The parts of the Next batch card that follow the size, redrawn without touching the box being typed in. */
+function fillNextBatch() {
+  const next = nextBatchIds().map((id) => data.queue.find((p) => p.pilotId === id));
+  $('nextChips').innerHTML = next.map((p) => `<span class="chip-p"><b>#${esc(p.pilotId)}</b>${esc(p.name)}</span>`).join('');
+  $('setupBtn').textContent = `Set up batch of ${next.length}`;
+  if ($('sizeIn')) {
+    $('sizeDown').disabled = next.length <= 1;
+    $('sizeUp').disabled = next.length >= Math.min(maxBatch(), data.queue.length);
+  }
+}
+
+function saveBatchSize(n) { batchSize = n; localStorage.setItem(LS.batchSize, n); }
+function setBatchSize(n, more = false) { sizeMore = more; saveBatchSize(n); headKey = ''; renderBatch(); }
+function openSizeMore() { if (!sizeMore) setBatchSize(Math.min(6, data.queue.length), true); }
+function stepBatchSize(d) {
+  const n = Math.max(1, Math.min(nextBatchIds().length + d, maxBatch(), data.queue.length));
+  saveBatchSize(n);
+  $('sizeIn').value = n;
+  headKey = nextBatchKey();
+  fillNextBatch();
+}
+function typeBatchSize(v) {
+  const n = Math.floor(Number(v));
+  if (!(n >= 1)) return;                                  // still typing; leaving the box puts the last size back
+  saveBatchSize(Math.min(n, maxBatch(), data.queue.length));
+  headKey = nextBatchKey();
+  fillNextBatch();
+}
 
 async function batchCall(req) {
   if (busy) return null;
@@ -1192,7 +1243,7 @@ const Demo = (() => {
     ['Neha Iyer', 'Working Professional', 'Zoho', 'Chennai', 'Tamil Nadu'],
   ];
   const ids = ['4102', '5829', '7314', '8940', '2651', '6017', '3388', '9145', '1276', '4630', '7781', '2094'];
-  const MAX = 5;
+  const MAX = 0;           // no limit, as in Code.gs
   const pilots = {};
   const runs = [];
   const ups = {};          // station id → { ids, batch, startedAt }
@@ -1325,7 +1376,7 @@ const Demo = (() => {
         if (up && up.batch && up.batch !== req.batch) return fail('A batch is already set up on another screen.');
         if (up && up.startedAt) return fail('The clock is running, so the batch can no longer change.');
         const list = [...new Set(req.ids)];
-        if (!list.length || list.length > MAX) return fail(`A batch holds 1 to ${MAX} pilots.`);
+        if (!list.length) return fail('Pick at least one pilot for the batch.');
         if (up && up.batch) up.ids = list;
         else ups[s.id] = { ids: list, batch: 'B' + (++batchSeq), startedAt: 0 };
         notice = `Batch ${ups[s.id].batch} has ${list.length} pilot${list.length === 1 ? '' : 's'}.`;
