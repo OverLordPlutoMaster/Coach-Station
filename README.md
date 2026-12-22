@@ -20,6 +20,15 @@ Pages for the Drona Aviation Tech Fest activity stations: Pluto Hoop, Code, Buil
 4. Made a mistake? Tap **Edit** next to the result in **Completed**.
 5. **Leaderboard** shows the top 10 at your station, and under it the leader at every station.
 
+### Pluto Hoop timer
+
+1. Under **Now up**, pick **2 min** or **3 min**, or adjust with **−30s** and **+30s**. The device remembers the time you set.
+2. Tap **Start timer** when the pilot takes off. **Pause** and **Reset timer** are there if you need them.
+3. When time runs out, the device beeps and says "Rohan, your time is up. Please land the drone."
+   Then enter the score as usual. The timer resets for the next pilot.
+
+Keep the volume up and the page open on screen. The timer shows only on the device that started it.
+
 ### Build Sprint batches
 
 Any number of pilots build at the same time against one clock. The fastest finisher wins the batch.

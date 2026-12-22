@@ -361,6 +361,12 @@
     .bt .ctl { justify-content: flex-end; }
   }
 
+  /* Flying timer */
+  .fly { padding: 16px 20px 0; display: grid; gap: 12px; }
+  .fly .stopwatch.over { color: var(--red-text); }
+  .fly .size-more { margin-top: 0; justify-content: center; }
+  .fly .size-more button.on { background: var(--ink); color: #fff; }
+
   /* Leaderboard */
   .lb { list-style: none; margin: 0; padding: 0; }
   .lb li { display: grid; grid-template-columns: 40px 62px 1fr auto; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1.5px solid var(--line); }
@@ -430,7 +436,7 @@
     /* Toasts drop from the top on phones so they never cover the action buttons. */
     .toasts { top: 66px; bottom: auto; }
     .wrap { padding: 16px 12px 60px; }
-    .now-top, .now-form { padding-left: 16px; padding-right: 16px; }
+    .now-top, .now-form, .fly { padding-left: 16px; padding-right: 16px; }
   }
   @media (max-width: 480px) {
     /* Station header: colour block + name on top, the two counts underneath. */
@@ -544,7 +550,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwcIg3Z5pDCTbwoy36RtHre
 
 const BOOT = {
   stations: [
-    { id: 'pluto_hoop', name: 'Pluto Hoop', code: 'Station 1', kind: 'score' },
+    { id: 'pluto_hoop', name: 'Pluto Hoop', code: 'Station 1', kind: 'score', timer: true },
     { id: 'code', name: 'Code', code: 'Station 2', kind: 'code' },
     { id: 'build_sprint', name: 'Build Sprint', code: 'Station 3', kind: 'sprint' },
     { id: 'drone_simulator', name: 'Drone Simulator', code: 'Station 4', kind: 'score' },
@@ -559,7 +565,7 @@ const STATION_COLORS = {
   drone_simulator: ['#1A3767', '#fff'],
 };
 const POLL_MS = 5000;
-const LS = { station: 'coach.station', coach: 'coach.name', pin: 'coach.pin', batchSize: 'coach.batchSize', laps: 'coach.laps.' };
+const LS = { station: 'coach.station', coach: 'coach.name', pin: 'coach.pin', batchSize: 'coach.batchSize', laps: 'coach.laps.', flySecs: 'coach.flySecs', fly: 'coach.fly' };
 
 let station = localStorage.getItem(LS.station) || '';
 let data = null;                 // last state from the server
@@ -605,9 +611,33 @@ function showLoadProblem(msg) {
     ${esc(msg)}<br>Trying again every few seconds.</div></div>`;
 }
 
-async function run(req, { quiet = false } = {}) {
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const isNetwork = (err) => err instanceof TypeError || err instanceof SyntaxError || !!err && (err.name === 'AbortError' || /^HTTP /.test(err.message));
+
+/**
+ * Sends a coach's tap, and sends it again if the sheet is busy or the answer gets lost.
+ * Every try carries the same rid, so the sheet saves it only once.
+ */
+async function callSafely(req) {
+  req = Object.assign({ rid: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` }, req);
+  for (let tries = 1; ; tries++) {
+    let res = null, error = null;
+    try { res = await call(req); } catch (err) { error = err; }
+    const again = error ? isNetwork(error) : !!res && res.error === 'BUSY';
+    if (!again || tries === 3) { if (error) throw error; return res; }
+    if (tries === 1) toast('The sheet is slow. Still trying…', 'warn');
+    await wait(tries * 1000 + Math.random() * 1000);   // spread out, so screens do not all come back together
+  }
+}
+
+let sentNo = 0, shownNo = 0;     // requests are numbered so a late answer never replaces a newer one
+
+async function run(req, { quiet = false, poll = false } = {}) {
+  const no = ++sentNo;
+  req = Object.assign({ station }, req);   // fixed now: a retry must not follow the coach to another station
   try {
-    const res = await call(req);
+    const res = await (req.action === 'state' ? call(req) : callSafely(req));
+    if (poll && busy) return null;         // a tap is being saved, and its answer will be newer
     if (!res || !res.ok) {
       if (res && res.error === 'PIN') { askPin(); return null; }
       setLink('warn');
@@ -621,12 +651,12 @@ async function run(req, { quiet = false } = {}) {
     lastOkAt = Date.now();
     setLink('ok');
     $('errBar').hidden = true;
-    apply(res);
+    if (no > shownNo) { shownNo = no; apply(res); }
     if (res.notice && !quiet) toast(res.notice);
     return res;
   } catch (err) {
     console.error(err);
-    const network = err instanceof TypeError || (err && (err.name === 'AbortError' || /^HTTP /.test(err.message)));
+    const network = isNetwork(err);
     setLink(network ? 'err' : 'warn');
     const msg = network
       ? (err.name === 'AbortError' ? 'The sheet took too long to answer.' : 'Could not reach the sheet. Check the connection.')
@@ -637,7 +667,12 @@ async function run(req, { quiet = false } = {}) {
   }
 }
 
-function refresh() { if (station && !busy) return run({ action: 'state' }, { quiet: true }); }
+let polling = false;             // one refresh at a time: a slow sheet must not collect a pile of them
+async function refresh() {
+  if (!station || busy || polling) return;
+  polling = true;
+  try { await run({ action: 'state' }, { quiet: true, poll: true }); } finally { polling = false; }
+}
 function manualSync() { run({ action: 'sync' }); }
 
 setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, POLL_MS);
@@ -738,6 +773,8 @@ function renderNow() {
   const key = head ? `${station}:${head.pilotId}:${head.priority}:${head.up}:${data.queue.length > 1}` : `${station}:empty`;
   if (key === headKey) return;   // keep what the coach is typing
   headKey = key;
+  // A new pilot gets a fresh timer.
+  if (st(station).timer && fly && !(head && head.pilotId === fly.pilotId)) clearFly();
   const formFor = head ? `${station}:${head.pilotId}` : '';
   if (formFor !== formPilot) { form = { score: '', time: '', outcome: '' }; formPilot = formFor; }
 
@@ -765,6 +802,7 @@ function renderNow() {
       </div>
     </div>
     <hr class="now-rule">
+    ${s.timer ? '<div class="fly" id="fly"></div>' : ''}
     <form class="now-form" id="resultForm" onsubmit="submitResult(event)" autocomplete="off">
       ${resultFields(s, form)}
       <div class="actions">
@@ -776,6 +814,7 @@ function renderNow() {
         : 'Nobody else is waiting, so there is no one to call instead.'}</p>
     </form>
   </div>`;
+  renderFly();
   focusFirst();
 }
 
@@ -912,7 +951,10 @@ async function submitResult(e) {
   const values = Object.assign({}, form);
   headKey = '';
   const res = await run({ action: 'submit', pilotId: head.pilotId, values });
-  if (res) { freshId = head.pilotId; renderDone(); }
+  if (res) {
+    if (s.timer && fly && fly.pilotId === head.pilotId) clearFly();
+    freshId = head.pilotId; renderDone();
+  }
   else { headKey = ''; renderNow(); }
   lock(false);
 }
@@ -931,11 +973,118 @@ async function callNow(pilotId) {
   if (busy || !data) return;
   const typed = form.score !== '' && data.queue[0];
   if (typed && !confirm(`The score typed for #${data.queue[0].pilotId} will be cleared. Call #${pilotId} now?`)) return;
+  if (!typed && st(station).timer && fly && fly.endsAt && !confirm(`The timer is running for #${fly.pilotId}. Stop it and call #${pilotId} now?`)) return;
   busy = true;
   headKey = '';
   await run({ action: 'call', pilotId });
   busy = false;
 }
+
+/* ─────────────────────────── Flying timer ─────────────────────────── */
+// Counts down on this device only. When it ends, the device beeps and tells the visitor out loud.
+const FLY_MIN = 30, FLY_MAX = 600;
+let flySecs = Number(localStorage.getItem(LS.flySecs)) || 120;
+let fly = null;                  // { pilotId, name, endsAt, left, done }; endsAt is 0 while paused
+try { fly = JSON.parse(localStorage.getItem(LS.fly)); } catch (_) { /* start without a timer */ }
+let audio = null, spoken = null, wake = null;
+
+function saveFly() { fly ? localStorage.setItem(LS.fly, JSON.stringify(fly)) : localStorage.removeItem(LS.fly); }
+function flyLeft() { return !fly ? flySecs * 1000 : fly.endsAt ? Math.max(0, fly.endsAt - Date.now()) : fly.left; }
+function fmtFly(ms) { const t = Math.ceil(ms / 1000); return `${Math.floor(t / 60)}:${pad(t % 60)}`; }
+
+function renderFly() {
+  const el = $('fly');
+  if (!el) return;
+  const running = !!(fly && fly.endsAt), done = !!(fly && fly.done);
+  el.innerHTML = `
+    <span class="tag">Flying time</span>
+    <div class="stopwatch ${done ? 'over' : running ? '' : 'idle'}" id="flyClock" role="timer">${fmtFly(flyLeft())}</div>
+    ${done ? '<div class="pilot-name" style="text-align:center;margin:0">Time is up</div>' : ''}
+    ${fly ? '' : `<div class="size-more">
+      <button type="button" onclick="setFly(flySecs - 30)" ${flySecs <= FLY_MIN ? 'disabled' : ''} aria-label="30 seconds less">−30s</button>
+      <button type="button" class="${flySecs === 120 ? 'on' : ''}" onclick="setFly(120)">2 min</button>
+      <button type="button" class="${flySecs === 180 ? 'on' : ''}" onclick="setFly(180)">3 min</button>
+      <button type="button" onclick="setFly(flySecs + 30)" ${flySecs >= FLY_MAX ? 'disabled' : ''} aria-label="30 seconds more">+30s</button>
+    </div>`}
+    <div class="actions" ${fly && !done ? '' : 'style="grid-template-columns:1fr"'}>
+      ${done ? '' : running
+        ? '<button class="btn" type="button" onclick="pauseFly()">Pause</button>'
+        : `<button class="btn btn-primary" type="button" onclick="startFly()">▶ ${fly ? 'Resume' : 'Start timer'}</button>`}
+      ${fly ? '<button class="btn btn-ghost" type="button" onclick="clearFly()">Reset timer</button>' : ''}
+    </div>`;
+}
+
+function setFly(secs) {
+  flySecs = Math.max(FLY_MIN, Math.min(FLY_MAX, secs));
+  localStorage.setItem(LS.flySecs, flySecs);
+  renderFly();
+}
+function startFly() {
+  const head = data && data.queue[0];
+  if (!head || busy) return;
+  // Browsers allow sound only after a tap, so this tap also switches on the beep and the voice.
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+  } catch (_) { /* no beep on this browser */ }
+  if (!fly) { fly = { pilotId: head.pilotId, name: head.name, left: flySecs * 1000 }; say(`${firstName(fly.name)}, your time starts now.`); }
+  else say('Timer resumed.');
+  fly.endsAt = Date.now() + fly.left;
+  saveFly(); renderFly(); keepAwake();
+}
+function pauseFly() {
+  if (!fly || !fly.endsAt) return;
+  fly.left = flyLeft(); fly.endsAt = 0;
+  saveFly(); renderFly(); keepAwake();
+}
+function clearFly() {
+  fly = null;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  saveFly(); renderFly(); keepAwake();
+}
+function endFly() {
+  Object.assign(fly, { endsAt: 0, left: 0, done: true });
+  saveFly(); renderFly(); keepAwake();
+  beep();
+  say(`${firstName(fly.name)}, your time is up. Please land the drone.`);
+  toast(`Time is up for ${fly.name} #${fly.pilotId}.`, 'warn');
+}
+
+function firstName(name) { return String(name || '').trim().split(/\s+/)[0] || 'Pilot'; }
+function say(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  spoken = new SpeechSynthesisUtterance(text);   // kept in a variable: Chrome can drop one that nothing holds
+  spoken.lang = 'en-IN';
+  spoken.rate = .95;
+  speechSynthesis.speak(spoken);
+}
+function beep() {
+  if (!audio) return;
+  [0, .3, .6].forEach((at) => {
+    const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + at;
+    osc.frequency.value = 880;
+    gain.gain.value = .4;
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t); osc.stop(t + .18);
+  });
+}
+/** Keeps the screen on while the timer runs: a sleeping phone would not announce the end. */
+async function keepAwake() {
+  const want = () => !!(fly && fly.endsAt);
+  try {
+    if (want() && navigator.wakeLock && (!wake || wake.released)) wake = await navigator.wakeLock.request('screen');
+    if (!want() && wake) { const w = wake; wake = null; await w.release(); }
+  } catch (_) { /* not supported or battery saver: the timer still runs */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+setInterval(() => {
+  if (!fly || !fly.endsAt) return;
+  if (Date.now() >= fly.endsAt) return endFly();
+  const el = $('flyClock');
+  if (el) el.textContent = fmtFly(flyLeft());
+}, 200);
 
 /* ─────────────────────────── Build Sprint batches ─────────────────────────── */
 // Any number of pilots build at once, unless the server sets a limit. The coach sets up the batch, starts one
